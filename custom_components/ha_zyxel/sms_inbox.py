@@ -107,6 +107,18 @@ def _casella(coordinator: Any) -> dict[str, Any]:
     return dati
 
 
+def casella_letta(coordinator: Any) -> bool:
+    """Il router ha davvero consegnato la casella in quest'ultimo giro?
+
+    Ogni tanto la risposta arriva senza l'oggetto SMS: niente elenco e nemmeno
+    lo spazio occupato. Dura un giro solo, e la casella riappare dopo. Senza
+    questa distinzione il conteggio direbbe zero, che e' un numero come un
+    altro: chi guarda il contatore per sapere se e' arrivato qualcosa vedrebbe
+    poi tutti i messaggi di sempre risalire da zero, come se fossero nuovi.
+    """
+    return bool(_casella(coordinator))
+
+
 def messaggi(coordinator: Any) -> list[dict[str, str]]:
     """Messaggi ricevuti, decodificati e ricuciti, dal piu' recente."""
     inbox = _casella(coordinator).get("SMS_Inbox") or []
@@ -174,7 +186,11 @@ class ZyxelSmsRicevuti(_Base):
         self._attr_unique_id = f"{entry.entry_id}_sms_ricevuti"
 
     @property
-    def native_value(self) -> int:
+    def native_value(self) -> int | None:
+        # Niente casella in questo giro: il numero non si sa, e zero sarebbe
+        # una bugia su cui qualcuno costruisce un avviso di messaggio nuovo.
+        if not casella_letta(self.coordinator):
+            return None
         return len(messaggi(self.coordinator))
 
     @property
